@@ -10,11 +10,12 @@ title: 关于我
 渴望暴富        
 bb几句记录生活   
 
+<!-- 
 ## 联系
 
 - [X](https://x.com/dxhxyz)
 - [Email](mailto:meet.dxh@gmail.com)
-
+-->
 
  <br/>
  <br/>
