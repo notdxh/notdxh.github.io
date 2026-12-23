@@ -13,15 +13,12 @@ kramdown:
   auto_ids: true
   input: GFM
   syntax_highlighter: rouge
-exclude: ['CNAME', 'README.md', 'LICENSE', '_site', 'dist', 'Gemfile', 'Gemfile.lock', 'blog.sh']
+exclude: ['CNAME', 'README.md', 'LICENSE', '_site', 'dist']
 
 # 域名配置
 # baseurl配置,如果网站部署在根目录下的其他目录中，请设置为 /目录名
 domainUrl: 'https://notdxh.github.io'
 baseurl: ''
-
-# 吐个槽地址，会在chat页面中重定向到该地址
-tucaoUrl: https://support.qq.com/product/316322
 
 # 菜单
 menu:
@@ -40,10 +37,6 @@ menu:
 
 # 点击页面文字冒出特效,不需要请设置为false
 extClickEffect: true
-
-# Google Adsense,不需要请设置为false
-# _includes/ext-adsense.html 里面修改为自己的配置
-extAdsense: false
 
 # 数学公式支持，比较影响加载速度,不需要请设置为false
 extMath: false
