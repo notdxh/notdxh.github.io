@@ -1,6 +1,6 @@
 {%- assign buildAt = site.time | date: "%Y%m%d%H%M%S" -%}
 <script type="text/javascript" src="{{site.baseurl}}/static/js/blog.js?t={{ buildAt }}" defer></script>
-{%- if page.url == '/pages/search.html' %}
+{%- if page.loadSearch %}
 <script type="text/javascript" src="{{site.baseurl}}/static/js/search.js?t={{ buildAt }}" defer></script>
 {%- endif %}
 {%- if site.extClickEffect %}
