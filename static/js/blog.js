@@ -100,24 +100,12 @@ blog.trim = function (str) {
 }
 
 /**
- * 工具，转义html字符
- * @param {字符串} str
- */
-blog.htmlEscape = function (str) {
-  var temp = document.createElement('div')
-  temp.innerText = str
-  str = temp.innerHTML
-  temp = null
-  return str
-}
-
-/**
  * 工具，转换实体字符防止XSS
- * @param {字符串} str
+ * @param {字符串} html
  */
 blog.encodeHtml = function (html) {
   var o = document.createElement('div')
-  o.innerText = html
+  o.textContent = html
   var temp = o.innerHTML
   o = null
   return temp
@@ -154,31 +142,34 @@ blog.ajax = function (option, success, fail) {
   var timeout = option.timeout || 10000
 
   var timer
-  var isTimeout = false
+  var settled = false
+  function done(fn, payload) {
+    if (settled) {
+      return
+    }
+    settled = true
+    clearTimeout(timer)
+    if (typeof fn === 'function') {
+      fn(payload)
+    }
+  }
+
   xmlHttp.open(method, url, sync)
   xmlHttp.onreadystatechange = function () {
-    if (isTimeout) {
-      fail({
-        error: '请求超时'
-      })
+    if (settled || xmlHttp.readyState != 4) {
+      return
+    }
+    if (xmlHttp.status == 200) {
+      done(success, xmlHttp.responseText)
     } else {
-      if (xmlHttp.readyState == 4) {
-        if (xmlHttp.status == 200) {
-          success(xmlHttp.responseText)
-        } else {
-          fail({
-            error: '状态错误',
-            code: xmlHttp.status
-          })
-        }
-        //清除未执行的定时函数
-        clearTimeout(timer)
-      }
+      done(fail, {
+        error: '状态错误',
+        code: xmlHttp.status
+      })
     }
   }
   timer = setTimeout(function () {
-    isTimeout = true
-    fail({
+    done(fail, {
       error: '请求超时'
     })
     xmlHttp.abort()
@@ -207,16 +198,16 @@ blog.initClickEffect = function (textArr) {
   }
 
   blog.addEvent(window, 'click', function (ev) {
-    var tagName = ev.target.tagName.toLocaleLowerCase()
-    if (tagName == 'a') {
+    var target = ev.target
+    if (target && target.closest && target.closest('a, button, input, textarea, select')) {
       return
     }
-    var text = textArr[parseInt(Math.random() * textArr.length)]
+    var text = textArr[parseInt(Math.random() * textArr.length, 10)]
     var dom = createDOM(text)
 
     document.body.appendChild(dom)
-    var w = parseInt(window.getComputedStyle(dom, null).getPropertyValue('width'))
-    var h = parseInt(window.getComputedStyle(dom, null).getPropertyValue('height'))
+    var w = parseInt(window.getComputedStyle(dom, null).getPropertyValue('width'), 10)
+    var h = parseInt(window.getComputedStyle(dom, null).getPropertyValue('height'), 10)
 
     var sh = window.pageYOffset || document.documentElement.scrollTop || document.body.scrollTop || 0
     dom.style.left = ev.pageX - w / 2 + 'px'
@@ -232,7 +223,9 @@ blog.initClickEffect = function (textArr) {
     }, 20)
 
     setTimeout(function () {
-      document.body.removeChild(dom)
+      if (dom && dom.parentNode) {
+        dom.parentNode.removeChild(dom)
+      }
       dom = null
     }, 520)
   })
@@ -257,22 +250,27 @@ blog.addLoadEvent(function () {
 // 回到顶部
 blog.addLoadEvent(function () {
   var toTopDOM = document.getElementById('to-top')
+  if (!toTopDOM) {
+    return
+  }
 
   function getScrollTop() {
     if (document.documentElement && document.documentElement.scrollTop) {
       return document.documentElement.scrollTop
-    } else if (document.body) {
+    }
+    if (document.body && document.body.scrollTop) {
       return document.body.scrollTop
     }
+    return 0
   }
-  function ckeckToShow() {
+  function checkToShow() {
     if (getScrollTop() > 200) {
       blog.addClass(toTopDOM, 'show')
     } else {
       blog.removeClass(toTopDOM, 'show')
     }
   }
-  blog.addEvent(window, 'scroll', ckeckToShow)
+  blog.addEvent(window, 'scroll', checkToShow)
   blog.addEvent(
     toTopDOM,
     'click',
@@ -282,7 +280,7 @@ blog.addLoadEvent(function () {
     },
     true
   )
-  ckeckToShow()
+  checkToShow()
 })
 
 // 点击图片全屏预览
@@ -290,41 +288,18 @@ blog.addLoadEvent(function () {
   if (!document.querySelector('.page-post')) {
     return
   }
-  console.debug('init post img click event')
-  let imgMoveOrigin = null
-  let restoreLock = false
-  let imgArr = document.querySelectorAll('.page-post img')
-
-  let css = `.img-move-bg {
-    transition: opacity 300ms ease;
-    position: fixed;
-    left: 0;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    opacity: 0;
-    background-color: #000000;
-    z-index: 100;
-  }
-  .img-move-item {
-    transition: all 300ms ease;
-    position: fixed;
-    opacity: 0;
-    cursor: pointer;
-    z-index: 101;
-  }`
-  var styleDOM = document.createElement('style')
-  styleDOM.type = 'text/css'
-  if (styleDOM.styleSheet) {
-    styleDOM.styleSheet.cssText = css
-  } else {
-    styleDOM.appendChild(document.createTextNode(css))
-  }
-  document.querySelector('head').appendChild(styleDOM)
+  var imgMoveOrigin = null
+  var restoreLock = false
+  var imgArr = document.querySelectorAll('.page-post img')
 
   window.addEventListener('resize', toCenter)
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && imgMoveOrigin) {
+      restore()
+    }
+  })
 
-  for (let i = 0; i < imgArr.length; i++) {
+  for (var i = 0; i < imgArr.length; i++) {
     imgArr[i].addEventListener('click', imgClickEvent, true)
   }
 
@@ -333,17 +308,20 @@ blog.addLoadEvent(function () {
   }
 
   function toCenter() {
-    if (!imgMoveOrigin) {
+    if (!imgMoveOrigin || !imgMoveOrigin.naturalWidth || !imgMoveOrigin.naturalHeight) {
       return
     }
-    let width = Math.min(imgMoveOrigin.naturalWidth, parseInt(document.documentElement.clientWidth * 0.9))
-    let height = (width * imgMoveOrigin.naturalHeight) / imgMoveOrigin.naturalWidth
+    var img = document.querySelector('.img-move-item')
+    if (!img) {
+      return
+    }
+    var width = Math.min(imgMoveOrigin.naturalWidth, parseInt(document.documentElement.clientWidth * 0.9, 10))
+    var height = (width * imgMoveOrigin.naturalHeight) / imgMoveOrigin.naturalWidth
     if (window.innerHeight * 0.95 < height) {
-      height = Math.min(imgMoveOrigin.naturalHeight, parseInt(window.innerHeight * 0.95))
+      height = Math.min(imgMoveOrigin.naturalHeight, parseInt(window.innerHeight * 0.95, 10))
       width = (height * imgMoveOrigin.naturalWidth) / imgMoveOrigin.naturalHeight
     }
 
-    let img = document.querySelector('.img-move-item')
     img.style.left = (document.documentElement.clientWidth - width) / 2 + 'px'
     img.style.top = (window.innerHeight - height) / 2 + 'px'
     img.style.width = width + 'px'
@@ -351,50 +329,65 @@ blog.addLoadEvent(function () {
   }
 
   function restore() {
-    if (restoreLock == true) {
+    if (restoreLock || !imgMoveOrigin) {
       return
     }
     restoreLock = true
-    let div = document.querySelector('.img-move-bg')
-    let img = document.querySelector('.img-move-item')
+    var div = document.querySelector('.img-move-bg')
+    var img = document.querySelector('.img-move-item')
+    var rect = imgMoveOrigin.getBoundingClientRect()
 
-    div.style.opacity = 0
-    img.style.opacity = 0
-    img.style.left = imgMoveOrigin.x + 'px'
-    img.style.top = imgMoveOrigin.y + 'px'
-    img.style.width = imgMoveOrigin.width + 'px'
-    img.style.height = imgMoveOrigin.height + 'px'
+    if (div) {
+      div.style.opacity = 0
+    }
+    if (img) {
+      img.style.opacity = 0
+      img.style.left = rect.left + 'px'
+      img.style.top = rect.top + 'px'
+      img.style.width = rect.width + 'px'
+      img.style.height = rect.height + 'px'
+    }
 
     setTimeout(function () {
       restoreLock = false
-      document.body.removeChild(div)
-      document.body.removeChild(img)
+      if (div && div.parentNode) {
+        div.parentNode.removeChild(div)
+      }
+      if (img && img.parentNode) {
+        img.parentNode.removeChild(img)
+      }
       imgMoveOrigin = null
     }, 300)
   }
 
   function imgClickEvent(event) {
-    imgMoveOrigin = event.target
+    var target = event.target
+    if (imgMoveOrigin || !target || !target.naturalWidth || !target.naturalHeight) {
+      return
+    }
+    imgMoveOrigin = target
+    var rect = imgMoveOrigin.getBoundingClientRect()
 
-    let div = document.createElement('div')
+    var div = document.createElement('div')
     div.className = 'img-move-bg'
 
-    let img = document.createElement('img')
+    var img = document.createElement('img')
     img.className = 'img-move-item'
     img.src = imgMoveOrigin.src
-    img.style.left = imgMoveOrigin.x + 'px'
-    img.style.top = imgMoveOrigin.y + 'px'
-    img.style.width = imgMoveOrigin.width + 'px'
-    img.style.height = imgMoveOrigin.height + 'px'
+    img.alt = imgMoveOrigin.alt || ''
+    img.style.left = rect.left + 'px'
+    img.style.top = rect.top + 'px'
+    img.style.width = rect.width + 'px'
+    img.style.height = rect.height + 'px'
 
-    div.onclick = restore
-    div.onmousewheel = restore
-    div.ontouchmove = prevent
+    div.addEventListener('click', restore)
+    div.addEventListener('wheel', restore, { passive: true })
+    div.addEventListener('touchmove', prevent, { passive: false })
 
-    img.onclick = restore
-    img.onmousewheel = restore
-    img.ontouchmove = prevent
-    img.ondragstart = prevent
+    img.addEventListener('click', restore)
+    img.addEventListener('wheel', restore, { passive: true })
+    img.addEventListener('touchmove', prevent, { passive: false })
+    img.addEventListener('dragstart', prevent)
 
     document.body.appendChild(div)
     document.body.appendChild(img)
@@ -409,9 +402,14 @@ blog.addLoadEvent(function () {
 
 // 切换夜间模式
 blog.addLoadEvent(function () {
-  var $logo = document.querySelector('.header .logo')
-  blog.addEvent($logo, 'click', function () {
+  var $logoBtn = document.querySelector('.header .logo-btn') || document.querySelector('.header .logo')
+  if (!$logoBtn) {
+    return
+  }
+  blog.addEvent($logoBtn, 'click', function () {
     blog.setDarkTheme(!blog.darkTheme)
-    sessionStorage.darkTheme = blog.darkTheme
+    try {
+      sessionStorage.darkTheme = blog.darkTheme
+    } catch (e) {}
   })
 })

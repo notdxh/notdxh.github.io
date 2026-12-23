@@ -14,7 +14,7 @@ html {
   text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  transition: all 500ms ease;
+  transition: background-color 500ms ease, color 500ms ease;
   font-family: Consolas, 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', 'WenQuanYi Micro Hei', sans-serif;
 }
 body {
@@ -110,13 +110,26 @@ input:-webkit-autofill {
   align-items: center;
   justify-content: space-between;
 }
-.header .logo {
-  width: 60px;
-  height: 60px;
+.header .logo-btn {
+  padding: 0;
+  margin-right: 10px;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   border-radius: 50%;
   flex-shrink: 0;
-  margin-right: 10px;
+  line-height: 0;
+}
+.header .logo-btn:focus-visible,
+#to-top:focus-visible {
+  outline: 2px solid #58a6ff;
+  outline-offset: 2px;
+}
+.header .logo {
+  display: block;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
   user-select: none;
   box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
 }
@@ -149,6 +162,8 @@ input:-webkit-autofill {
   bottom: 12px;
   width: 34px;
   height: 34px;
+  padding: 0;
+  border: 0;
   cursor: pointer;
   border-radius: 10%;
   background-color: #000000;

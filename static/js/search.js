@@ -1,14 +1,35 @@
-// 加载所有文章数据，优先使用localStorage缓存
+// 安全访问 localStorage，避免隐私模式等环境抛错
+function getStorage(key) {
+  try {
+    return window.localStorage.getItem(key)
+  } catch (e) {
+    return null
+  }
+}
+
+function setStorage(key, value) {
+  try {
+    window.localStorage.setItem(key, value)
+  } catch (e) {}
+}
+
+function removeStorage(key) {
+  try {
+    window.localStorage.removeItem(key)
+  } catch (e) {}
+}
+
+// 加载所有文章数据，优先使用 localStorage 缓存
 function loadAllPostData(callback) {
-  if (localStorage.db && localStorage.dbVersion == blog.buildAt) {
-    console.log('loadAllPostData from localStorage')
-    callback ? callback(localStorage.db) : ''
+  var db = getStorage('db')
+  var dbVersion = getStorage('dbVersion')
+  if (db && dbVersion == blog.buildAt) {
+    callback ? callback(db) : ''
     return
   }
 
-  console.log('loadAllPostData from ajax')
-  localStorage.removeItem('dbVersion')
-  localStorage.removeItem('db')
+  removeStorage('dbVersion')
+  removeStorage('db')
 
   blog.ajax(
     {
@@ -16,8 +37,8 @@ function loadAllPostData(callback) {
       url: blog.baseurl + '/static/xml/search.xml'
     },
     function (data) {
-      localStorage.db = data
-      localStorage.dbVersion = blog.buildAt
+      setStorage('db', data)
+      setStorage('dbVersion', blog.buildAt)
       callback ? callback(data) : ''
     },
     function () {
@@ -29,105 +50,131 @@ function loadAllPostData(callback) {
 
 // 搜索功能
 blog.addLoadEvent(function () {
-  // 标题等信息
   var titles = []
-  // 正文内容
   var contents = []
-  // IOS 键盘中文输入bug
+  // 中文输入法组合输入锁
   var inputLock = false
-  // 输入框
   var input = document.getElementById('search-input')
-
-  // 非搜索页面，预加载数据
   if (!input) {
-    setTimeout(function () {
-      loadAllPostData()
-    }, 3500)
     return
   }
 
   var loadingDOM = document.querySelector('.page-search h1 img')
-  loadingDOM.style.opacity = 1
+  if (loadingDOM) {
+    loadingDOM.style.opacity = 1
+  }
+
   loadAllPostData(function (data) {
-    console.log('loadAllPostData done')
-    loadingDOM.style.opacity = 0
-    titles = parseTitle(data)
+    if (loadingDOM) {
+      loadingDOM.style.opacity = 0
+    }
+    if (!data) {
+      return
+    }
+    titles = parseTitle()
     contents = parseContent(data)
     search(input.value)
   })
 
   function parseTitle() {
-    let arr = []
+    var arr = []
     document.querySelectorAll('.list-search .title').forEach(function (title) {
-      arr.push(title.innerHTML)
+      arr.push(title.textContent)
     })
     return arr
   }
 
   function parseContent(data) {
-    let arr = []
+    var arr = []
+    var doc = null
+    if (window.DOMParser) {
+      try {
+        doc = new DOMParser().parseFromString(data, 'application/xml')
+      } catch (e) {
+        doc = null
+      }
+    }
+    if (doc && !doc.querySelector('parsererror')) {
+      doc.querySelectorAll('item, li').forEach(function (node) {
+        arr.push(node.textContent || '')
+      })
+      return arr
+    }
     var root = document.createElement('div')
     root.innerHTML = data
-    root.querySelectorAll('li').forEach(function (content) {
-      var str = content.innerHTML
-      arr.push(str)
+    root.querySelectorAll('item, li').forEach(function (node) {
+      arr.push(node.textContent || '')
     })
-    root = null
     return arr
   }
 
+  // 在纯文本上匹配并转义 HTML，避免匹配到实体且保留原文大小写
+  function highlightText(text, regex) {
+    var result = ''
+    var lastIndex = 0
+    var match
+    regex.lastIndex = 0
+    while ((match = regex.exec(text)) !== null) {
+      result += blog.encodeHtml(text.slice(lastIndex, match.index))
+      result += '<span class="hint">' + blog.encodeHtml(match[0]) + '</span>'
+      lastIndex = match.index + match[0].length
+      if (match[0].length === 0) {
+        regex.lastIndex++
+      }
+    }
+    result += blog.encodeHtml(text.slice(lastIndex))
+    return result
+  }
+
   function search(key) {
-    // <>& 替换
     key = blog.trim(key)
-    key = key.replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/&/g, '&amp;')
 
     var doms = document.querySelectorAll('.list-search li')
-    var h1 = '<span class="hint">'
-    var h2 = '</span>'
-    for (let i = 0; i < doms.length; i++) {
-      var title = titles[i]
-      var content = contents[i]
+    for (var i = 0; i < doms.length; i++) {
+      var title = titles[i] || ''
+      var content = contents[i] || ''
       var dom_li = doms[i]
       var dom_title = dom_li.querySelector('.title')
       var dom_content = dom_li.querySelector('.content')
 
-      dom_title.innerHTML = title
-      dom_content.innerHTML = ''
+      dom_title.textContent = title
+      dom_content.textContent = ''
 
-      // 空字符隐藏
-      if (key == '') {
-        dom_li.setAttribute('hidden', true)
+      if (key === '') {
+        dom_li.setAttribute('hidden', '')
         continue
       }
       var hide = true
-      var r1 = new RegExp(blog.encodeRegChar(key), 'gi')
-      var r2 = new RegExp(blog.encodeRegChar(key), 'i')
+      var escapedReg = blog.encodeRegChar(key)
+      var r1 = new RegExp(escapedReg, 'gi')
+      var r2 = new RegExp(escapedReg, 'i')
 
-      // 标题全局替换
-      if (r1.test(title)) {
+      // 标题全局高亮
+      if (r2.test(title)) {
         hide = false
-        dom_title.innerHTML = title.replace(r1, h1 + key + h2)
+        dom_title.innerHTML = highlightText(title, r1)
       }
-      // 内容先找到第一个，然后确定100个字符，再对这100个字符做全局替换
+      // 内容定位首个命中，截取前后共约 100 字符后高亮
       var cResult = r2.exec(content)
       if (cResult) {
         hide = false
-        index = cResult.index
+        var index = cResult.index
         var leftShifting = 10
         var left = index - leftShifting
         var right = index + (100 - leftShifting)
         if (left < 0) {
           right = right - left
+          left = 0
         }
-        content = content.substring(left, right)
-        dom_content.innerHTML = content.replace(r1, h1 + key + h2) + '...'
+        var snippet = content.substring(left, right)
+        dom_content.innerHTML = highlightText(snippet, r1) + '...'
       }
-      // 内容未命中标题命中，内容直接展示前100个字符
+      // 仅标题命中时展示正文前 100 字符
       if (!cResult && !hide && content) {
-        dom_content.innerHTML = content.substring(0, 100) + '...'
+        dom_content.textContent = content.substring(0, 100) + '...'
       }
       if (hide) {
-        dom_li.setAttribute('hidden', true)
+        dom_li.setAttribute('hidden', '')
       } else {
         dom_li.removeAttribute('hidden')
       }
@@ -140,7 +187,7 @@ blog.addLoadEvent(function () {
     }
   })
 
-  blog.addEvent(input, 'compositionstart', function (event) {
+  blog.addEvent(input, 'compositionstart', function () {
     inputLock = true
   })
 

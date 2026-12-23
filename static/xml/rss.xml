@@ -5,8 +5,8 @@ layout: null
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>{{site.title}}</title>
-    <link>{{site.domainUrl | append: site.baseurl }}</link>
-    <description>{{site.description}}</description>
+    <link>{{site.domainUrl | append: site.baseurl }}/</link>
+    <description>{{site.description | xml_escape}}</description>
     <language>zh-CN</language>
     <pubDate>{{ site.time | date_to_rfc822 }}</pubDate>
     <lastBuildDate>{{site.time | date_to_rfc822}}</lastBuildDate>
@@ -14,11 +14,11 @@ layout: null
     <atom:link href="{{ site.domainUrl | append: site.baseurl }}/static/xml/rss.xml" rel="self" type="application/rss+xml" />
     {%- for post in site.posts %}
     <item>
-      <title>{{post.title | escape}}</title>
+      <title>{{post.title | xml_escape}}</title>
       <link>{{site.domainUrl | append: site.baseurl | append: post.url}}</link>
-      <description>{{post.content | strip_html | strip_newlines | replace: " ", "" | replace: "	", "" | truncate: 120 | escape}}</description>
+      <description>{{post.content | strip_html | normalize_whitespace | truncate: 150 | xml_escape}}</description>
       <pubDate>{{post.date | date_to_rfc822}}</pubDate>
-      <gui>{{site.domainUrl | append: site.baseurl | append: post.url}}</gui>
+      <guid isPermaLink="true">{{site.domainUrl | append: site.baseurl | append: post.url}}</guid>
     </item>
     {%- endfor %}
   </channel>

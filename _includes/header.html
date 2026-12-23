@@ -1,6 +1,8 @@
 <header class="header">
-  <img class="logo" src="{{ site.baseurl }}/static/img/logo.jpg" alt="logo"/>
-  <nav class="menu">
+  <button type="button" class="logo-btn" aria-label="切换深色/浅色主题" title="切换深色/浅色主题">
+    <img class="logo" src="{{ site.baseurl }}/static/img/logo.jpg" alt="{{ site.title }}" width="60" height="60" />
+  </button>
+  <nav class="menu" aria-label="主导航">
     {% for menu in site.menu -%}
     <a href="{{ site.baseurl }}{{ menu.url }}" class="hover-underline">{{ menu.title }}</a>
     {% endfor -%}

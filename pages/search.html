@@ -4,10 +4,10 @@ title: 搜索
 ---
 
 <div class="page page-search">
-  <input id="search-input" type="text" placeholder="请在这里输入关键词^_^"></input>
+  <input id="search-input" type="search" placeholder="请在这里输入关键词^_^" aria-label="搜索文章关键词" />
   <h1>
     <span>搜索结果</span>
-    <img src="{{site.baseurl}}/static/img/loading.svg">
+    <img src="{{site.baseurl}}/static/img/loading.svg" alt="加载中" />
   </h1>
   <ul class="list-search">
     {%- for post in site.posts  %}

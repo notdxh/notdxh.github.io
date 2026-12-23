@@ -1,55 +1,85 @@
 {%- assign buildAt = site.time | date: "%Y%m%d%H%M%S" -%}
+{%- assign pageUrl = site.domainUrl | append: site.baseurl | append: page.url | replace: "index.html", "" -%}
+{%- if page.description -%}
+  {%- assign pageDesc = page.description | strip_html | normalize_whitespace | truncate: 150 -%}
+{%- elsif page.layout == "mypost" and page.excerpt -%}
+  {%- assign pageDesc = page.excerpt | strip_html | normalize_whitespace | truncate: 150 -%}
+{%- else -%}
+  {%- assign pageDesc = site.description -%}
+{%- endif -%}
 <head>
-  <title>{{ page.title }}-{{ site.title }}</title>
+  <title>{% if page.url == '/' %}{{ site.title }} - {{ site.description }}{% else %}{{ page.title }} - {{ site.title }}{% endif %}</title>
   <meta charset="utf-8" />
-  <meta http-equiv="content-language" content="zh-CN" />
   <meta name="theme-color" content="#ffffff" />
-  <meta name="supported-color-schemes" content="light dark">
+  <meta name="color-scheme" content="light dark" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <meta name="applicable-device" content="pc,mobile">
   <meta name="google-site-verification" content="ckhUaoa05QCmWoE1FafzTBcqYI4yBOy-UJKopXDS18M" />
   <meta name="author" content="{{ site.author }}" />
+  <meta name="description" content="{{ pageDesc | escape }}" />
   {%- if page.categories %}
-  <meta name="description" content="{{ page.title }}"/>
-  <meta name="keywords" content="{{ site.author }}{% for category in page.categories %},{{ category }}{% endfor %}"/>
-  {% else %}
-  <meta name="description" content="{{ site.description }}"/>
-  <meta name="keywords" content="{{ site.keywords }}"/>
-  {% endif -%}
-  <link rel="icon" href="{{site.baseurl}}/static/img/favicon.ico" />
-  <link rel="apple-touch-icon" href="{{site.baseurl}}/static/img/logo.png" />
-  <link rel="stylesheet" href="{{site.baseurl}}/static/css/common.css?t={{buildAt}}">
-  <link rel="stylesheet" href="{{site.baseurl}}/static/css/theme-dark.css?t={{buildAt}}">
+  <meta name="keywords" content="{{ site.author }}{% for category in page.categories %},{{ category }}{% endfor %}" />
+  {%- else %}
+  <meta name="keywords" content="{{ site.keywords }}" />
+  {%- endif %}
+  <link rel="canonical" href="{{ pageUrl }}" />
+  <link rel="alternate" type="application/rss+xml" title="{{ site.title }}" href="{{ site.domainUrl | append: site.baseurl }}/static/xml/rss.xml" />
+  <link rel="icon" href="{{ site.baseurl }}/favicon.ico" />
+  <link rel="apple-touch-icon" href="{{ site.baseurl }}/static/img/logo.png" />
+  <meta property="og:type" content="{% if page.layout == 'mypost' and page.date %}article{% else %}website{% endif %}" />
+  <meta property="og:site_name" content="{{ site.title }}" />
+  <meta property="og:title" content="{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title | escape }}{% endif %}" />
+  <meta property="og:description" content="{{ pageDesc | escape }}" />
+  <meta property="og:url" content="{{ pageUrl }}" />
+  <meta property="og:image" content="{{ site.domainUrl | append: site.baseurl }}/static/img/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title | escape }}{% endif %}" />
+  <meta name="twitter:description" content="{{ pageDesc | escape }}" />
+  <link rel="stylesheet" href="{{ site.baseurl }}/static/css/common.css?t={{ buildAt }}" />
+  <link rel="stylesheet" href="{{ site.baseurl }}/static/css/theme-dark.css?t={{ buildAt }}" />
   {%- if page.layout == "mypost" %}
-  <link rel="stylesheet" href="{{site.baseurl}}/static/css/post.css?t={{buildAt}}">
-  <link rel="stylesheet" href="{{site.baseurl}}/static/css/code-dark.css?t={{buildAt}}">
-  <link rel="stylesheet" href="{{site.baseurl}}/static/css/code-light.css?t={{buildAt}}">
+  <link rel="stylesheet" href="{{ site.baseurl }}/static/css/post.css?t={{ buildAt }}" />
+  <link rel="stylesheet" href="{{ site.baseurl }}/static/css/code-dark.css?t={{ buildAt }}" />
+  <link rel="stylesheet" href="{{ site.baseurl }}/static/css/code-light.css?t={{ buildAt }}" />
   {%- endif %}
   {%- if page.layout == "page" %}
-  <link rel="stylesheet" href="{{site.baseurl}}/static/css/page.css?t={{buildAt}}">
+  <link rel="stylesheet" href="{{ site.baseurl }}/static/css/page.css?t={{ buildAt }}" />
   {%- endif %}
   <script>
     window.blog = {
-      baseurl:"{{site.baseurl}}",
-      buildAt:"{{buildAt}}",
+      baseurl: "{{ site.baseurl }}",
+      buildAt: "{{ buildAt }}",
       darkTheme: false,
       setDarkTheme: function (dark) {
         this.darkTheme = Boolean(dark);
-        document.documentElement.className = this.darkTheme ? 'dark': '';
-        document.querySelector('meta[name=theme-color]').setAttribute('content', this.darkTheme ? '#2D2E32': '#FFFFFF');
+        document.documentElement.className = this.darkTheme ? 'dark' : '';
+        var themeMeta = document.querySelector('meta[name=theme-color]');
+        if (themeMeta) {
+          themeMeta.setAttribute('content', this.darkTheme ? '#0d1117' : '#ffffff');
+        }
       }
-    }
-    if (sessionStorage.darkTheme !== undefined) {
-      blog.setDarkTheme(sessionStorage.darkTheme === 'true'); // 记忆值，单个窗口内有效
-    } else {
-      blog.setDarkTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); // 跟随系统
+    };
+    var savedDark = null;
+    try {
+      savedDark = sessionStorage.getItem('darkTheme');
+    } catch (e) {}
+    if (savedDark !== null) {
+      blog.setDarkTheme(savedDark === 'true');
+    } else if (window.matchMedia) {
+      blog.setDarkTheme(window.matchMedia('(prefers-color-scheme: dark)').matches);
     }
     if (window.matchMedia) {
-      var media = window.matchMedia('(prefers-color-scheme: dark)');
-      media.addListener(function (ev) {
-        blog.setDarkTheme(ev.currentTarget.matches);
-        sessionStorage.removeItem('darkTheme');
-      });
+      var media = window.matchMedia('(prefers-color-scheme: dark)');
+      var onThemeChange = function (ev) {
+        blog.setDarkTheme(ev.matches);
+        try {
+          sessionStorage.removeItem('darkTheme');
+        } catch (e) {}
+      };
+      if (media.addEventListener) {
+        media.addEventListener('change', onThemeChange);
+      } else if (media.addListener) {
+        media.addListener(onThemeChange);
+      }
     }
   </script>
 </head>
